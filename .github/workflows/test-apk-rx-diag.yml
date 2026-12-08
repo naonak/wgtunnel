@@ -1,0 +1,70 @@
+# APK de diagnostic : WG Tunnel (dernier master de wgtunnel/android) compilé avec
+# naonak/wgtunnel-core@diag/rx-drops (correctif PR #15 + journal des paquets jetés, lignes RXDIAG).
+# Se lance à chaque push sur la branche test-apk, ou à la main depuis l'onglet Actions.
+name: test-apk-rx-diag
+
+on:
+  push:
+    branches: [test-apk-diag]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
+    steps:
+      - name: Checkout app (wgtunnel/android master)
+        uses: actions/checkout@v4
+        with:
+          repository: wgtunnel/android
+          ref: master
+          path: app
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Checkout patched core
+        uses: actions/checkout@v4
+        with:
+          repository: naonak/wgtunnel-core
+          ref: diag/rx-drops
+          path: core
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: core/backend/native/backend/go.mod
+          cache: false
+
+      - name: Use the local core build
+        working-directory: app
+        run: |
+          # Uncomment the "Local dev" includeBuild block shipped in settings.gradle.kts
+          sed -i '/^\/\/ includeBuild("..\/core")/,/^\/\/ }/ s#^//[ ]\{0,1\}##' settings.gradle.kts
+          grep -n -A12 'includeBuild("../core")' settings.gradle.kts
+          grep -q '^includeBuild("../core")' settings.gradle.kts
+
+      - name: Build fdroid debug APK
+        working-directory: app
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleFdroidDebug --stacktrace --no-configuration-cache
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wgtunnel-debug-rx-diag
+          if-no-files-found: error
+          path: app/app/build/outputs/apk/**/*.apk
