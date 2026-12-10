@@ -18,11 +18,12 @@ jobs:
     env:
       GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
     steps:
-      - name: Checkout app (wgtunnel/android master)
+      # Pinned: newer app master needs AGP 9.5 and core 1.14.4, ahead of the PR branch
+      - name: Checkout app (wgtunnel/android, pinned)
         uses: actions/checkout@v4
         with:
           repository: wgtunnel/android
-          ref: master
+          ref: d926c546c6ba9aac989bac4b893997a290b4a662
           path: app
           submodules: recursive
           persist-credentials: false
